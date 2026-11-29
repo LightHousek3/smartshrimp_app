@@ -31,8 +31,13 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+/android/build/
 /coverage/
-
+/.tmp/
+/package-lock.json
+# Build configuration values are local; commit only the template.
+/config/app.*.json
+!/config/app.example.json
 # Symbolication related
 app.*.symbols
 

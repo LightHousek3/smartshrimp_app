@@ -1,0 +1,89 @@
+import 'package:smartshrimp_app/core/utils/vietnamese_number.dart';
+
+/// Form validation matching the pond API; ownership/season rules remain server-side.
+abstract final class PondRules {
+  static const nameMaxLength = 255;
+  static const maxAreaM2 = 9999999999.99;
+  static const maxDepthM = 9999.99;
+  static const maxVolumeM3 = 999999999999.99;
+
+  /// Normalize display/input whitespace without changing the user's letter case.
+  static String normalizeName(String value) =>
+      value.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+  static String? validateName(String? value) {
+    final name = normalizeName(value ?? '');
+    if (name.isEmpty) return 'Vui lòng nhập tên ao.';
+    if (name.length > nameMaxLength) {
+      return 'Tên ao không được vượt quá $nameMaxLength ký tự.';
+    }
+    return null;
+  }
+
+  static double? parseNumber(String value) => parseVietnameseNumber(value);
+
+  /// Validate user text before converting it to a numeric JSON body value.
+  static String? validatePositiveNumber(
+    String? value,
+    String label, {
+    bool required = false,
+    double? max,
+  }) {
+    final raw = value?.trim() ?? '';
+    if (raw.isEmpty) return required ? 'Vui lòng nhập $label.' : null;
+    final number = parseNumber(raw);
+    if (number == null || !number.isFinite || number <= 0) {
+      return '$label phải là số lớn hơn 0.';
+    }
+    if (!RegExp(
+      r'^\d+(?:\.\d{1,2})?$',
+    ).hasMatch(normalizeVietnameseNumber(raw)!)) {
+      return '$label chỉ được có tối đa 2 chữ số thập phân.';
+    }
+    if (max != null && number > max) {
+      return '$label không được vượt quá ${_formatLimit(max)}.';
+    }
+    return null;
+  }
+
+  static String? validateArea(String? value) => validatePositiveNumber(
+    value,
+    'Diện tích',
+    required: true,
+    max: maxAreaM2,
+  );
+
+  static String? validateDepth(String? value) =>
+      validatePositiveNumber(value, 'Độ sâu', required: true, max: maxDepthM);
+
+  /// Match the backend capacity calculation before autofilling or comparing volume.
+  static double? calculateVolume(double? areaM2, double? depthM) {
+    if (areaM2 == null ||
+        depthM == null ||
+        !areaM2.isFinite ||
+        !depthM.isFinite ||
+        areaM2 <= 0 ||
+        depthM <= 0 ||
+        areaM2 > maxAreaM2 ||
+        depthM > maxDepthM) {
+      return null;
+    }
+    final volume = (areaM2 * depthM * 100).round() / 100;
+    return volume <= 0 || volume > maxVolumeM3 ? null : volume;
+  }
+
+  /// Run after individual dimension validation, before submitting the form.
+  static String? validateCalculatedVolume(double areaM2, double depthM) {
+    if (calculateVolume(areaM2, depthM) == null) {
+      return 'Thể tích ước tính nằm ngoài giới hạn lưu trữ. '
+          'Vui lòng nhập thể tích nước thực tế.';
+    }
+    return null;
+  }
+
+  static String? validateVolume(String? value) =>
+      validatePositiveNumber(value, 'Thể tích', max: maxVolumeM3);
+
+  static String _formatLimit(double value) =>
+      formatVietnameseNumber(value, decimalPlaces: 2);
+}
