@@ -53,6 +53,7 @@ class ShrimpHealthFormSheet extends ConsumerStatefulWidget {
 }
 
 class _ShrimpHealthFormSheetState extends ConsumerState<ShrimpHealthFormSheet> {
+  static const _farmUtcOffset = Duration(hours: 7);
   final _formKey = GlobalKey<FormState>();
 
   late DateTime _recordedAt;
@@ -130,12 +131,23 @@ class _ShrimpHealthFormSheetState extends ConsumerState<ShrimpHealthFormSheet> {
   }
 
   static String _formatTimeDayMonth(DateTime dt) {
-    final local = dt.toLocal();
+    final local = _farmTime(dt);
     final hour = local.hour.toString().padLeft(2, '0');
     final minute = local.minute.toString().padLeft(2, '0');
     final day = local.day.toString().padLeft(2, '0');
     final month = local.month.toString().padLeft(2, '0');
     return '$hour:$minute  •  Hôm nay ($day/$month)';
+  }
+
+  static DateTime _farmTime(DateTime instant) =>
+      instant.toUtc().add(_farmUtcOffset);
+
+  static String? _recordedAtError(DateTime value, DateTime now) {
+    if (value.isAfter(now)) return 'Thời điểm ghi nhận không thể ở tương lai.';
+    if (!DateUtils.isSameDay(_farmTime(value), _farmTime(now))) {
+      return 'Chỉ được ghi nhận sức khỏe tôm trong ngày hôm nay.';
+    }
+    return null;
   }
 
   double? get _calculatedAvgWeight {
@@ -212,25 +224,30 @@ class _ShrimpHealthFormSheetState extends ConsumerState<ShrimpHealthFormSheet> {
 
   Future<void> _pickDateTime() async {
     final now = DateTime.now();
+    final farmNow = _farmTime(now);
+    final initial = _recordedAtError(_recordedAt, now) == null
+        ? _farmTime(_recordedAt)
+        : farmNow;
     final pickedTime = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(_recordedAt),
+      initialTime: TimeOfDay.fromDateTime(initial),
       helpText: 'CHỌN GIỜ GHI NHẬN HÔM NAY',
     );
     if (pickedTime == null || !mounted) return;
 
-    final candidate = DateTime(
-      now.year,
-      now.month,
-      now.day,
+    final candidate = DateTime.utc(
+      farmNow.year,
+      farmNow.month,
+      farmNow.day,
       pickedTime.hour,
       pickedTime.minute,
-    );
+    ).subtract(_farmUtcOffset);
 
-    if (candidate.isAfter(now.add(const Duration(minutes: 5)))) {
+    final timeError = _recordedAtError(candidate, DateTime.now());
+    if (timeError != null) {
       AppNoticeService.show(
         context,
-        message: 'Thời điểm ghi nhận không thể ở tương lai.',
+        message: timeError,
         level: AppNoticeLevel.danger,
       );
       return;
@@ -242,34 +259,23 @@ class _ShrimpHealthFormSheetState extends ConsumerState<ShrimpHealthFormSheet> {
   }
 
   Future<void> _submit() async {
+    if (_isSubmitting) return;
+    final timeError = _recordedAtError(_recordedAt, DateTime.now());
+    if (timeError != null) {
+      AppNoticeService.show(
+        context,
+        message: timeError,
+        level: AppNoticeLevel.danger,
+      );
+      return;
+    }
     final populationState = ref.read(
       shrimpHealthPopulationProvider(_populationQuery),
     );
-    if (_isSubmitting ||
-        populationState.isLoading ||
-        populationState.hasError) {
+    if (populationState.isLoading || populationState.hasError) {
       return;
     }
     if (!_formKey.currentState!.validate()) return;
-
-    final now = DateTime.now();
-    final startOfToday = DateTime(now.year, now.month, now.day);
-    if (_recordedAt.isBefore(startOfToday)) {
-      AppNoticeService.show(
-        context,
-        message: 'Chỉ được ghi nhận sức khỏe tôm trong ngày hôm nay.',
-        level: AppNoticeLevel.danger,
-      );
-      return;
-    }
-    if (_recordedAt.isAfter(now.add(const Duration(minutes: 5)))) {
-      AppNoticeService.show(
-        context,
-        message: 'Thời điểm ghi nhận không thể ở tương lai.',
-        level: AppNoticeLevel.danger,
-      );
-      return;
-    }
 
     final sampleSize = parseVietnameseInteger(_sampleSizeController.text);
     final avgWeightG = _calculatedAvgWeight;

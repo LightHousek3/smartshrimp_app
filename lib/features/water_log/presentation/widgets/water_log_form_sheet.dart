@@ -75,6 +75,7 @@ class _WaterLogFormSheet extends ConsumerStatefulWidget {
 }
 
 class _WaterLogFormSheetState extends ConsumerState<_WaterLogFormSheet> {
+  static const _futureTimeError = 'Thời điểm đo không thể ở tương lai.';
   final Map<String, TextEditingController> _controllers = {
     for (final param in waterLogFormParams)
       param.field: TextEditingController(),
@@ -116,7 +117,7 @@ class _WaterLogFormSheetState extends ConsumerState<_WaterLogFormSheet> {
       context: context,
       initialDate: _recordedAt,
       firstDate: now.subtract(const Duration(days: 365)),
-      lastDate: now.add(const Duration(days: 1)),
+      lastDate: now,
     );
     if (date == null || !mounted) return;
     final time = await showTimePicker(
@@ -124,14 +125,20 @@ class _WaterLogFormSheetState extends ConsumerState<_WaterLogFormSheet> {
       initialTime: TimeOfDay.fromDateTime(_recordedAt),
     );
     if (time == null || !mounted) return;
+    final candidate = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    if (candidate.isAfter(DateTime.now())) {
+      setState(() => _formError = _futureTimeError);
+      return;
+    }
     setState(() {
-      _recordedAt = DateTime(
-        date.year,
-        date.month,
-        date.day,
-        time.hour,
-        time.minute,
-      );
+      _recordedAt = candidate;
+      if (_formError == _futureTimeError) _formError = null;
     });
   }
 
@@ -270,6 +277,10 @@ class _WaterLogFormSheetState extends ConsumerState<_WaterLogFormSheet> {
 
   Future<void> _submit() async {
     if (_submitting || _fillingDefaults) return;
+    if (_recordedAt.isAfter(DateTime.now())) {
+      setState(() => _formError = _futureTimeError);
+      return;
+    }
     final values = _parseInputs();
     setState(() {
       _formError = values == null
@@ -304,7 +315,6 @@ class _WaterLogFormSheetState extends ConsumerState<_WaterLogFormSheet> {
       if (note.length > metadata.noteMaxLength) {
         throw ApiException('Ghi chú tối đa ${metadata.noteMaxLength} ký tự.');
       }
-      // The backend validates future tolerance using its clock, not the device clock.
       final canonicalValues = <String, double>{
         for (final metric in metadata.metrics)
           if (values[metric.field] case final value?)

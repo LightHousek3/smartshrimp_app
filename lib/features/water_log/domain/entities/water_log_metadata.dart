@@ -118,7 +118,7 @@ abstract class WaterLogMetadata with _$WaterLogMetadata {
     schemaVersion: 1,
     policyVersion: 'water-v1-legacy',
     shrimpType: species == ShrimpType.blackTiger ? 'BLACK_TIGER' : 'WHITELEG',
-    recordedAtFutureToleranceSeconds: 300,
+    recordedAtFutureToleranceSeconds: 0,
     noteMaxLength: 2000,
     metrics: [
       for (final threshold in legacyWaterLogThresholds(species))

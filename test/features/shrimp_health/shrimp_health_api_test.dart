@@ -94,18 +94,24 @@ void main() {
     () async {
       final requests = <RequestOptions>[];
       final api = ShrimpHealthApiService(client(requests));
-      final from = DateTime.utc(2026, 11);
-      final to = DateTime.utc(2026, 11, 20);
-      await api.listLogs('season', filter: 'valid', cursor: 'next');
+      final from = DateTime.utc(2026, 11, 1, 14, 55);
+      final to = DateTime.utc(2026, 11, 20, 16, 59);
+      await api.listLogs(
+        'season',
+        from: from.toLocal(),
+        to: to.toLocal(),
+        filter: 'valid',
+        cursor: 'next',
+      );
       await api.getLogDetail('season', 'log');
       await api.createLog(
         'season',
-        recordedAt: from,
+        recordedAt: from.toLocal(),
         avgWeightG: 10,
         idempotencyKey: 'request-1',
       );
       await api.voidLog('season', 'log', ' Incorrect entry ');
-      await api.getStatistics('season', from: from, to: to);
+      await api.getStatistics('season', from: from.toLocal(), to: to.toLocal());
       const base = '/technician/seasons/season/shrimp-health-logs';
       expect(requests.map((r) => '${r.method} ${r.path}'), [
         'GET $base',
@@ -119,6 +125,8 @@ void main() {
         everyElement('Bearer access-token'),
       );
       expect(requests.first.queryParameters, {
+        'from': from.toIso8601String(),
+        'to': to.toIso8601String(),
         'filter': 'valid',
         'cursor': 'next',
         'includeCounts': true,

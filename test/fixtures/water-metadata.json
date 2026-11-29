@@ -3,7 +3,7 @@
     "schemaVersion": 1,
     "policyVersion": "water-v1",
     "shrimpType": "WHITELEG",
-    "recordedAtFutureToleranceSeconds": 300,
+    "recordedAtFutureToleranceSeconds": 0,
     "noteMaxLength": 2000,
     "metrics": [
       {
@@ -84,7 +84,7 @@
     "schemaVersion": 1,
     "policyVersion": "water-v1",
     "shrimpType": "BLACK_TIGER",
-    "recordedAtFutureToleranceSeconds": 300,
+    "recordedAtFutureToleranceSeconds": 0,
     "noteMaxLength": 2000,
     "metrics": [
       {
