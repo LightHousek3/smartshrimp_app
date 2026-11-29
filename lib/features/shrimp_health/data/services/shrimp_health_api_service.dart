@@ -40,8 +40,8 @@ class ShrimpHealthApiService {
     bool includeCounts = true,
   }) async {
     final query = <String, dynamic>{
-      if (from != null) 'from': from.toIso8601String(),
-      if (to != null) 'to': to.toIso8601String(),
+      if (from != null) 'from': from.toUtc().toIso8601String(),
+      if (to != null) 'to': to.toUtc().toIso8601String(),
       if (healthStatus != null && healthStatus.isNotEmpty)
         'healthStatus': healthStatus,
       if (filter != null && filter.isNotEmpty) 'filter': filter,
@@ -86,7 +86,7 @@ class ShrimpHealthApiService {
     String? idempotencyKey,
   }) async {
     final body = <String, dynamic>{
-      'recordedAt': recordedAt.toIso8601String(),
+      'recordedAt': recordedAt.toUtc().toIso8601String(),
       'sampleSize': ?sampleSize,
       'avgWeightG': ?avgWeightG,
       'avgLengthCm': ?avgLengthCm,
@@ -133,8 +133,8 @@ class ShrimpHealthApiService {
     String granularity = 'day',
   }) async {
     final query = <String, dynamic>{
-      'from': from.toIso8601String(),
-      'to': to.toIso8601String(),
+      'from': from.toUtc().toIso8601String(),
+      'to': to.toUtc().toIso8601String(),
       'granularity': granularity,
     };
 

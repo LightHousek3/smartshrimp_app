@@ -165,34 +165,36 @@ void main() {
       },
     );
   }
+  testWidgets('water-log calendar allows past dates and ends today', (
+    tester,
+  ) async {
+    final repository = _Repository();
+    await _open(tester, repository);
+    final today = DateUtils.dateOnly(DateTime.now());
+    await tester.tap(find.textContaining('Thời điểm đo:'));
+    await tester.pumpAndSettle();
+    final picker = tester.widget<DatePickerDialog>(
+      find.byType(DatePickerDialog),
+    );
+    expect(picker.lastDate, today);
+    expect(picker.firstDate.isBefore(today), isTrue);
+    expect(repository.payloads, isEmpty);
+  });
   testWidgets(
-    'future timestamp is sent to BE; its error preserves form and retry key',
+    'server clock rejection preserves the observation and retry key',
     (tester) async {
       const error = ApiException(
-        'Thời điểm đo không được vượt quá hiện tại 5 phút',
+        'Thời điểm đo không thể ở tương lai.',
         statusCode: 400,
       );
       final repository = _Repository()..createError = error;
       await _open(tester, repository);
       await tester.enterText(find.byType(TextField).first, '28');
-      await tester.tap(find.textContaining('Thời điểm đo:'));
-      await tester.pumpAndSettle();
-      final tomorrow = DateTime.now().add(const Duration(days: 1));
-      await tester.tap(find.text('${tomorrow.day}').last);
-      await tester.tap(find.text('OK').last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('OK').last);
-      await tester.pumpAndSettle();
       await _save(tester);
       expect(repository.payloads, hasLength(1));
       final timestamp = repository.payloads.single['recordedAt'] as String;
       expect(timestamp.endsWith('Z'), isTrue);
-      expect(
-        DateTime.parse(
-          timestamp,
-        ).isAfter(DateTime.now().add(const Duration(minutes: 5))),
-        isTrue,
-      );
+      expect(DateTime.parse(timestamp).isAfter(DateTime.now()), isFalse);
       expect(find.text(error.message), findsOneWidget);
       expect(
         tester.widget<TextField>(find.byType(TextField).first).controller!.text,
@@ -202,7 +204,6 @@ void main() {
       expect(repository.keys, hasLength(2));
       expect(repository.keys[0], repository.keys[1]);
       expect(repository.payloads[0], repository.payloads[1]);
-      // A server whose clock is ahead may accept the same device-future timestamp.
       repository.createError = null;
       await _save(tester);
       expect(repository.keys[2], repository.keys[0]);
