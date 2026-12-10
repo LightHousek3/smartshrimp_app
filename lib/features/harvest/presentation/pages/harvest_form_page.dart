@@ -17,8 +17,6 @@ import 'package:smartshrimp_app/features/harvest/presentation/widgets/harvest_ui
 import 'package:smartshrimp_app/features/season/domain/entities/aquaculture_season.dart';
 import 'package:smartshrimp_app/features/season/presentation/view_models/season_controller.dart';
 
-typedef _QuantityValidationError = ({String message, Set<String> fields});
-
 class HarvestFormPage extends ConsumerStatefulWidget {
   const HarvestFormPage({required this.seasonId, super.key});
   final String seasonId;
@@ -31,7 +29,7 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
   final _fields = <String, TextEditingController>{
     for (final key in [
       'weight',
-      'count',
+      'size',
       'price',
       'buyer',
       'contact',
@@ -45,29 +43,20 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
   bool _confirming = false;
   String? _error;
   String? _timeError;
-  _QuantityValidationError? _quantityError;
+  String? _quantityError;
   bool _submitted = false;
-  final _weightFocus = FocusNode();
-  final _countFocus = FocusNode();
-  bool _weightBlurred = false;
-  bool _countBlurred = false;
+  final _sizeFocus = FocusNode();
+  bool _sizeBlurred = false;
 
   @override
   void initState() {
     super.initState();
-    _weightFocus.addListener(_onWeightFocusChanged);
-    _countFocus.addListener(_onCountFocusChanged);
+    _sizeFocus.addListener(_onSizeFocusChanged);
   }
 
-  void _onWeightFocusChanged() {
+  void _onSizeFocusChanged() {
     setState(() {
-      if (!_weightFocus.hasFocus) _weightBlurred = true;
-    });
-  }
-
-  void _onCountFocusChanged() {
-    setState(() {
-      if (!_countFocus.hasFocus) _countBlurred = true;
+      if (!_sizeFocus.hasFocus) _sizeBlurred = true;
     });
   }
 
@@ -88,8 +77,7 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
       _final = isFinal;
       _time = null;
       _submitted = false;
-      _weightBlurred = false;
-      _countBlurred = false;
+      _sizeBlurred = false;
       _timeError = null;
       _quantityError = null;
       _error = null;
@@ -98,8 +86,7 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
 
   @override
   void dispose() {
-    _weightFocus.dispose();
-    _countFocus.dispose();
+    _sizeFocus.dispose();
     for (final controller in _fields.values) {
       controller.dispose();
     }
@@ -185,123 +172,58 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
     );
   }
 
-  String? _quantityFieldError(String field) =>
-      _quantityError?.fields.contains(field) == true
-      ? _quantityError!.message
-      : null;
-
-  int? _compareHarvestCount(BigInt? available) {
-    final count = BigInt.tryParse(
-      normalizeVietnameseNumber(_fields['count']!.text) ?? '',
-    );
-    if (available == null ||
-        count == null ||
-        count <= BigInt.zero ||
-        count > BigInt.from(9007199254740991)) {
+  int? get _estimatedCount {
+    if (_numeric(
+              _fields['weight']!.text,
+              required: true,
+              max: 99999999999.999,
+              decimals: 3,
+            ) !=
+            null ||
+        _numeric(
+              _fields['size']!.text,
+              required: true,
+              max: 10000,
+              decimals: 2,
+            ) !=
+            null) {
       return null;
     }
-    return count.compareTo(available);
+    return estimateHarvestCount(_value('weight')!, _value('size')!);
   }
 
   String _countLabel(String value) => groupVietnameseDigits(value);
 
-  _QuantityValidationError? _validateQuantity(
-    ShrimpType species, {
-    required BigInt? available,
-    required bool speciesThresholdsEnabled,
-  }) {
-    final countDifference = _compareHarvestCount(available);
-    if (!_final && countDifference != null && countDifference >= 0) {
-      return (
-        message:
-            'Số lượng thu tỉa phải nhỏ hơn số tôm hiện có ước tính. Nếu thu hết hoặc vượt ước tính, vui lòng chọn thu hoạch cuối.',
-        fields: const {'count'},
-      );
-    }
-    // Field errors take priority over derived population/size errors.
-    for (final key in ['weight', 'count', 'price']) {
-      final raw = _fields[key]!.text.trim();
-      if (raw.isNotEmpty &&
-          _numeric(
-                raw,
-                required: true,
-                max: key == 'weight'
-                    ? 99999999999.999
-                    : key == 'price'
-                    ? 999999999999.99
-                    : 9007199254740991,
-                decimals: key == 'weight'
-                    ? 3
-                    : key == 'price'
-                    ? 2
-                    : 0,
-                zero: key == 'price',
-              ) !=
-              null) {
-        return null;
-      }
-    }
-    final raw = normalizeVietnameseNumber(_fields['count']!.text) ?? '';
-    final harvestedCount = BigInt.tryParse(raw);
-    if (!RegExp(r'^\d+$').hasMatch(raw) ||
-        harvestedCount == null ||
-        harvestedCount <= BigInt.zero ||
-        harvestedCount > BigInt.from(9007199254740991)) {
-      return (
-        message: _final
-            ? 'Vui lòng nhập số con thu hoạch hợp lệ khi thu hoạch cuối.'
-            : 'Vui lòng nhập số con thu hoạch hợp lệ khi thu tỉa.',
-        fields: const {'count'},
-      );
-    }
-    if (!_final && available == null) {
-      return (
-        message:
-            'Chưa xác định được số tôm hiện có. Vui lòng cập nhật số lượng trước khi thu tỉa.',
-        fields: const {'count'},
-      );
-    }
-
-    return _validateSize(
-      species,
-      speciesThresholdsEnabled: speciesThresholdsEnabled,
-    );
-  }
-
-  _QuantityValidationError? _validateSize(
+  String? _validateSize(
+    num? size,
     ShrimpType species, {
     required bool speciesThresholdsEnabled,
   }) {
-    final weightError = _numeric(
-      _fields['weight']!.text,
-      required: true,
-      max: 99999999999.999,
-      decimals: 3,
-    );
-    final countError = _numeric(
-      _fields['count']!.text,
-      required: true,
-      max: 9007199254740991,
-    );
-    if (weightError != null || countError != null) return null;
-
-    // Mirror server limits after rounding size to two decimal places.
-    final count = _value('count')!;
-    final weight = _value('weight')!;
-    final size = count / weight;
-    final rounded = roundedHarvestSize(count, weight);
+    if (size == null) return 'Vui lòng nhập cỡ tôm (con/kg) khi ghi thu hoạch.';
+    if (size < 1 || size > 10000) return 'Cỡ tôm phải từ 1 đến 10.000 con/kg.';
     final (min, max) = harvestSizeLimits(
       species,
       enabled: speciesThresholdsEnabled,
     );
-    if (rounded >= min && rounded <= max) return null;
-    final sizeLabel = size < 0.01 ? '< 0,01' : harvestNumber(rounded);
-    return (
-      message:
-          'Cỡ tôm (số lượng / sản lượng) vô lý: $sizeLabel con/kg. Kiểm tra lại sản lượng hoặc số lượng.'
-          '${speciesThresholdsEnabled ? ' Giới hạn: $min–$max con/kg.' : ''}',
-      fields: const {'weight', 'count'},
-    );
+    if (size < min || size > max) {
+      return 'Cỡ tôm phải từ $min đến $max con/kg. Kiểm tra lại khối lượng hoặc cỡ tôm.';
+    }
+    if (_estimatedCount == 0) {
+      return 'Số con ước tính phải lớn hơn 0. Kiểm tra lại khối lượng hoặc cỡ tôm.';
+    }
+    return null;
+  }
+
+  String? _validateQuantity(BigInt? available) {
+    final count = _estimatedCount;
+    if (_final || count == null || count == 0) return null;
+    if (available == null) {
+      return 'Chưa xác định được số tôm hiện có. Vui lòng cập nhật số lượng trước khi thu tỉa.';
+    }
+    if (BigInt.from(count) >= available) {
+      return 'Số lượng thu tỉa phải nhỏ hơn số tôm hiện có ước tính. Nếu thu hết hoặc vượt ước tính, vui lòng chọn thu hoạch cuối.';
+    }
+    return null;
   }
 
   Future<void> _showQuantityAlert(String message) async {
@@ -316,7 +238,7 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
           level: AppNoticeLevel.danger,
           content: Text(
             'Hiện có: ${ref.read(harvestPopulationProvider(_populationQuery)).value?.availableQuantityCount ?? 'Chưa xác định'} con\n'
-            'Số lượng thu hoạch: ${_fields['count']!.text.isEmpty ? 'Chưa nhập' : _fields['count']!.text} con\n'
+            'Số lượng thu (ước tính): ~${harvestNumber(_estimatedCount)} con\n'
             'Số lượng còn lại: ${_final ? '0' : 'Hệ thống tính khi ghi nhận'}',
           ),
           actions: [
@@ -334,7 +256,7 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
     } finally {
       if (mounted) {
         setState(() => _confirming = false);
-        _countFocus.requestFocus();
+        _sizeFocus.requestFocus();
       }
     }
   }
@@ -385,22 +307,27 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
     setState(() {
       _submitted = true;
       _timeError = _validateTime(season);
-      _quantityError = _validateQuantity(
-        season.shrimpType,
-        available: available,
-        speciesThresholdsEnabled: speciesThresholdsEnabled,
-      );
+      _quantityError = null;
     });
     final valid = _form.currentState!.validate();
-    if (_quantityError != null) {
-      await _showQuantityAlert(_quantityError!.message);
+    final sizeError = _validateSize(
+      _value('size'),
+      season.shrimpType,
+      speciesThresholdsEnabled: speciesThresholdsEnabled,
+    );
+    final quantityError = sizeError == null
+        ? _validateQuantity(available)
+        : null;
+    if (quantityError != null) {
+      setState(() => _quantityError = quantityError);
+      await _showQuantityAlert(quantityError);
       return;
     }
-    final price = _value('price');
     if (!valid || _timeError != null) return;
+    final size = _value('size')!.toDouble();
+    final price = _value('price');
     final sizeWarning = harvestSizeWarning(
-      _value('count')!,
-      _value('weight')!,
+      size,
       season.shrimpType,
       enabled: speciesThresholdsEnabled,
     );
@@ -420,7 +347,7 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
       'harvestType': _final ? 'FINAL' : 'PARTIAL',
       'harvestedAt': _time!.toUtc().toIso8601String(),
       'totalWeightKg': _value('weight')!.toDouble(),
-      if (_value('count') != null) 'quantityCount': _value('count')!.toInt(),
+      'avgSizePerKg': size,
       if (reasonRequired) 'varianceReason': _fields['variance']!.text.trim(),
       'pricePerKg': ?price?.toDouble(),
       'buyerName': _fields['buyer']!.text.trim(),
@@ -472,6 +399,10 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
       return false;
     }
     final isFinal = body['harvestType'] == 'FINAL';
+    final size = body['avgSizePerKg'] as num?;
+    final estimatedCount = size == null
+        ? null
+        : estimateHarvestCount(body['totalWeightKg'] as num, size);
     final season = ref
         .read(seasonDetailControllerProvider(widget.seasonId))
         .value;
@@ -507,7 +438,11 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
           content: Text(
             '${isFinal ? 'Thu hoạch cuối' : 'Thu tỉa'} · ${harvestNumber(body['totalWeightKg'] as num)} kg\n'
             '${harvestDate(DateTime.parse(body['harvestedAt'] as String))}'
-            '${body['quantityCount'] == null ? '' : '\nSố lượng thu: ${harvestNumber(body['quantityCount'] as num?)} con'}'
+            '${estimatedCount == null
+                ? body['quantityCount'] == null
+                      ? ''
+                      : '\nSố lượng thu: ${harvestNumber(body['quantityCount'] as num?)} con'
+                : '\nSố lượng thu (ước tính): ~${harvestNumber(estimatedCount)} con'}'
             '${body['pricePerKg'] == null ? '\nĐơn giá và doanh thu chưa xác định.' : ''}'
             '${isFinal
                 ? ''
@@ -531,7 +466,7 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
   void _restoreSubmission(Map<String, dynamic> body) {
     for (final entry in {
       'totalWeightKg': 'weight',
-      'quantityCount': 'count',
+      'avgSizePerKg': 'size',
       'pricePerKg': 'price',
       'buyerName': 'buyer',
       'buyerContact': 'contact',
@@ -542,6 +477,14 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
       _fields[entry.value]!.text = value is num
           ? formatVietnameseNumber(value)
           : value?.toString() ?? '';
+    }
+    if (body['avgSizePerKg'] == null && body['quantityCount'] is num) {
+      _fields['size']!.text = formatVietnameseNumber(
+        roundedHarvestSize(
+          body['quantityCount'] as num,
+          body['totalWeightKg'] as num,
+        ),
+      );
     }
     _time = DateTime.parse(body['harvestedAt'] as String).toLocal();
     _final = body['harvestType'] == 'FINAL';
@@ -582,7 +525,7 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
         }
         if (populationError) {
           _submitted = true;
-          _quantityError = (message: _error!, fields: const {'count'});
+          _quantityError = _error;
         }
       });
       if (error is AppException && [400, 409].contains(error.statusCode)) {
@@ -724,46 +667,27 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
                   _time,
                   speciesThresholdsEnabled: speciesThresholdsEnabled,
                 );
-          final countDifference = _compareHarvestCount(available);
+          final count = _estimatedCount;
           final correctionNeeded =
-              _final && countDifference != null && countDifference > 0;
-          final partialExhausted =
-              !_final && countDifference != null && countDifference >= 0;
-          _QuantityValidationError? validateQuantity() => _validateQuantity(
-            season.shrimpType,
-            available: available,
-            speciesThresholdsEnabled: speciesThresholdsEnabled,
-          );
-          void refreshQuantityError() {
-            if (_submitted) setState(() => _quantityError = validateQuantity());
-          }
+              _final &&
+              count != null &&
+              available != null &&
+              BigInt.from(count) > available;
+          final showQuantityError =
+              !_sizeFocus.hasFocus && (_sizeBlurred || _submitted);
+          final quantityError =
+              showQuantityError &&
+                  _validateSize(
+                        _value('size'),
+                        season.shrimpType,
+                        speciesThresholdsEnabled: speciesThresholdsEnabled,
+                      ) ==
+                      null
+              ? _quantityError ??
+                    (available != null ? _validateQuantity(available) : null)
+              : null;
+          void refreshQuantityError() => setState(() => _quantityError = null);
 
-          final showCountError =
-              !_countFocus.hasFocus && (_countBlurred || _submitted);
-          // Size depends on both inputs and should wait while either is edited.
-          final showSizeError =
-              !_weightFocus.hasFocus &&
-              !_countFocus.hasFocus &&
-              (_weightBlurred || _countBlurred || _submitted) &&
-              !partialExhausted;
-          final liveSizeError =
-              !showSizeError || (_final && !speciesThresholdsEnabled)
-              ? null
-              : _validateSize(
-                  season.shrimpType,
-                  speciesThresholdsEnabled: speciesThresholdsEnabled,
-                )?.message;
-          final submittedSizeError = _quantityFieldError('weight');
-          final sizeError = showSizeError
-              ? submittedSizeError ?? liveSizeError
-              : null;
-          final countError = !showCountError
-              ? null
-              : partialExhausted
-              ? validateQuantity()?.message
-              : submittedSizeError == null
-              ? _quantityFieldError('count')
-              : null;
           final diseaseRestricted =
               !populationCorrectionEnabled &&
               populationState.value?.finalReasonRequired == true;
@@ -989,8 +913,6 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
                         decimals: 3,
                         required: true,
                         max: 99999999999.999,
-                        fieldError: sizeError,
-                        focusNode: _weightFocus,
                         validateOnBlur: true,
                         onChangedExtra: refreshQuantityError,
                       ),
@@ -1006,17 +928,32 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
                           ),
                         ),
                       _field(
-                        'count',
-                        'Số lượng thu hoạch (con)',
+                        'size',
+                        'Cỡ tôm (con/kg)',
                         busy,
-                        hint: 'Nhập số con thu hoạch',
+                        hint: 'Nhập cỡ tôm',
                         required: true,
-                        fieldError: countError ?? sizeError,
-                        focusNode: _countFocus,
-                        validateOnBlur: true,
-                        max: 9007199254740991,
+                        fieldError: quantityError,
+                        focusNode: _sizeFocus,
+                        validateOnBlur: !_sizeBlurred && !_submitted,
+                        max: 10000,
+                        decimals: 2,
+                        requiredMessage:
+                            'Vui lòng nhập cỡ tôm (con/kg) khi ghi thu hoạch.',
+                        validateValue: (size) => _validateSize(
+                          size,
+                          season.shrimpType,
+                          speciesThresholdsEnabled: speciesThresholdsEnabled,
+                        ),
                         onChangedExtra: refreshQuantityError,
                       ),
+                      if (count != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            'Số con ước tính: ~${harvestNumber(count)} con',
+                          ),
+                        ),
                       if (reasonRequired)
                         _text(
                           'variance',
@@ -1055,6 +992,17 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
                           enabled: speciesThresholdsEnabled,
                         ),
                       ),
+                      if (deferredPriceEnabled)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 6),
+                          child: Text(
+                            'Nếu để trống giá bán để có thể cập nhật sau',
+                            style: TextStyle(
+                              color: AppColors.inkMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
                       _text(
                         'buyer',
                         'Tên người mua',
@@ -1156,6 +1104,7 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
     bool zero = false,
     bool readOnly = false,
     String? fieldError,
+    String? requiredMessage,
     String? Function(num?)? validateValue,
     FocusNode? focusNode,
     bool validateOnBlur = false,
@@ -1199,6 +1148,7 @@ class _HarvestFormPageState extends ConsumerState<HarvestFormPage> {
           validator: readOnly
               ? null
               : (v) =>
+                    (v?.trim().isEmpty != false ? requiredMessage : null) ??
                     _numeric(
                       v,
                       required: required,

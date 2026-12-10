@@ -178,7 +178,7 @@ void main() {
     await tester.pumpWidget(_app(repository));
     await tester.pumpAndSettle();
     expect(find.textContaining('Cần kiểm chứng'), findsOneWidget);
-    expect(find.text('Nguồn tham chiếu (1)'), findsOneWidget);
+    expect(find.text('Nguồn tham chiếu'), findsOneWidget);
     await tester.tap(find.text('Đánh giá:'));
     await tester.pumpAndSettle();
     expect(
@@ -211,7 +211,7 @@ void main() {
     expect(find.byTooltip('Gửi câu hỏi'), findsNothing);
     expect(find.text('Đánh giá:'), findsNothing);
     expect(find.byTooltip('Đánh giá 5 sao'), findsNothing);
-    expect(find.text('Nguồn tham chiếu (1)'), findsOneWidget);
+    expect(find.text('Nguồn tham chiếu'), findsOneWidget);
   });
   testWidgets('new conversation shows thinking until the answer arrives', (
     tester,
