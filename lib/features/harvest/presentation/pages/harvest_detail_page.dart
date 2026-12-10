@@ -275,6 +275,7 @@ class _HeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final (weight, weightUnit) = displayHarvestWeight(event.totalWeightKg);
     final isFinal = event.harvestType == HarvestType.finalHarvest;
     final dotColor = isFinal
         ? const Color(0xFF0F9B8E)
@@ -354,8 +355,8 @@ class _HeroCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     HarvestValue(
-                      event.totalWeightKg,
-                      unit: 'kg',
+                      weight,
+                      unit: weightUnit,
                       style: const TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w800,
@@ -381,7 +382,7 @@ class _HeroCard extends StatelessWidget {
                     HarvestValue(
                       event.totalRevenue,
                       unit: 'đ',
-                      empty: 'Chưa xác định',
+                      empty: '-',
                       compactMillions: true,
                       style: const TextStyle(
                         fontSize: 24,
@@ -406,6 +407,7 @@ class _ProductionAndPriceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final (weight, weightUnit) = displayHarvestWeight(event.totalWeightKg);
     return _DetailCard(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -429,8 +431,8 @@ class _ProductionAndPriceCard extends StatelessWidget {
                   children: [
                     _GridCell(
                       label: 'KHỐI LƯỢNG',
-                      value: event.totalWeightKg,
-                      unit: 'kg',
+                      value: weight,
+                      unit: weightUnit,
                     ),
                     const SizedBox(height: 16),
                     _GridCell(
@@ -443,7 +445,7 @@ class _ProductionAndPriceCard extends StatelessWidget {
                       label: 'TỔNG DOANH THU',
                       value: event.totalRevenue,
                       unit: 'đ',
-                      empty: 'Chưa xác định',
+                      empty: '-',
                       compactMillions: true,
                     ),
                   ],
@@ -458,13 +460,14 @@ class _ProductionAndPriceCard extends StatelessWidget {
                       label: 'SỐ LƯỢNG THU',
                       value: int.tryParse(event.quantityCount ?? ''),
                       unit: 'con',
+                      estimated: true,
                     ),
                     const SizedBox(height: 16),
                     _GridCell(
                       label: 'GIÁ BÁN',
                       value: event.pricePerKg,
                       unit: 'đ/kg',
-                      empty: 'Chưa xác định',
+                      empty: '-',
                     ),
                     const SizedBox(height: 16),
                     _GridCell(
@@ -490,40 +493,48 @@ class _GridCell extends StatelessWidget {
     this.unit,
     this.empty = 'Không ghi nhận',
     this.compactMillions = false,
+    this.estimated = false,
   });
   final String label;
   final num? value;
   final String? unit;
   final String empty;
   final bool compactMillions;
+  final bool estimated;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        label,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: AppColors.inkMuted,
-          letterSpacing: 0.3,
+  Widget build(BuildContext context) {
+    const valueStyle = TextStyle(
+      fontSize: 14.5,
+      fontWeight: FontWeight.w700,
+      color: AppColors.ink,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: AppColors.inkMuted,
+            letterSpacing: 0.3,
+          ),
         ),
-      ),
-      const SizedBox(height: 4),
-      HarvestValue(
-        value,
-        unit: unit,
-        empty: empty,
-        compactMillions: compactMillions,
-        style: const TextStyle(
-          fontSize: 14.5,
-          fontWeight: FontWeight.w700,
-          color: AppColors.ink,
-        ),
-      ),
-    ],
-  );
+        const SizedBox(height: 4),
+        if (estimated && value != null)
+          Text('~${harvestNumber(value)} $unit', style: valueStyle)
+        else
+          HarvestValue(
+            value,
+            unit: unit,
+            empty: empty,
+            compactMillions: compactMillions,
+            style: valueStyle,
+          ),
+      ],
+    );
+  }
 }
 
 class _InfoSectionCard extends StatelessWidget {

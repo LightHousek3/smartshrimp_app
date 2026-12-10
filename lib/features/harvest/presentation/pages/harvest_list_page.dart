@@ -79,54 +79,61 @@ class _HarvestListPageState extends ConsumerState<HarvestListPage> {
       children: [
         // 1. Top row: 3 Summary Cards
         state.maybeWhen(
-          data: (data) => Row(
-            children: [
-              Expanded(
-                child: _SummaryCard(
-                  value: data.totalResults,
-                  label: 'SỐ LẦN THU',
+          data: (data) {
+            final (weight, weightUnit) = displayHarvestWeight(
+              data.totalWeightKg,
+            );
+            return Row(
+              children: [
+                Expanded(
+                  child: _SummaryCard(
+                    value: data.totalResults,
+                    label: 'SỐ LẦN THU',
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _SummaryCard(
-                  value: data.totalWeightKg,
-                  unit: 'kg',
-                  label: 'TỔNG SẢN LƯỢNG',
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _SummaryCard(
+                    value: weight,
+                    unit: weightUnit,
+                    label: 'TỔNG SẢN LƯỢNG',
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _SummaryCard(
-                  value:
-                      data.unpricedHarvests > 0 &&
-                          data.unpricedHarvests == data.totalResults
-                      ? null
-                      : data.totalRevenue,
-                  unit: 'đ',
-                  compactMillions: true,
-                  empty: 'Chưa xác định',
-                  label:
-                      data.unpricedHarvests > 0 &&
-                          data.unpricedHarvests < data.totalResults
-                      ? 'DOANH THU CHƯA ĐỦ'
-                      : 'DOANH THU',
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _SummaryCard(
+                    value:
+                        data.unpricedHarvests > 0 &&
+                            data.unpricedHarvests == data.totalResults
+                        ? null
+                        : data.totalRevenue,
+                    unit: 'đ',
+                    compactMillions: true,
+                    empty: '-',
+                    label:
+                        data.unpricedHarvests > 0 &&
+                            data.unpricedHarvests < data.totalResults
+                        ? 'DOANH THU CHƯA ĐỦ'
+                        : 'DOANH THU',
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            );
+          },
           orElse: () => const Row(
             children: [
-              Expanded(
-                child: _SummaryCard(value: null, label: 'SỐ LẦN THU'),
-              ),
+              Expanded(child: _SummaryCard(value: null, label: 'SỐ LẦN THU')),
               SizedBox(width: 10),
               Expanded(
                 child: _SummaryCard(value: null, label: 'TỔNG SẢN LƯỢNG'),
               ),
               SizedBox(width: 10),
               Expanded(
-                child: _SummaryCard(value: null, label: 'DOANH THU'),
+                child: _SummaryCard(
+                  value: null,
+                  label: 'DOANH THU',
+                  empty: '-',
+                ),
               ),
             ],
           ),
@@ -291,6 +298,7 @@ class _HarvestItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final (weight, weightUnit) = displayHarvestWeight(event.totalWeightKg);
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -380,8 +388,8 @@ class _HarvestItemCard extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             HarvestValue(
-                              event.totalWeightKg,
-                              unit: 'kg',
+                              weight,
+                              unit: weightUnit,
                               alignment: Alignment.center,
                               style: const TextStyle(
                                 fontSize: 14.5,
@@ -434,7 +442,7 @@ class _HarvestItemCard extends StatelessWidget {
                             HarvestValue(
                               event.totalRevenue,
                               unit: 'đ',
-                              empty: 'Chưa xác định',
+                              empty: '-',
                               compactMillions: true,
                               alignment: Alignment.center,
                               style: const TextStyle(

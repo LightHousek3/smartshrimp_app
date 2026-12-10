@@ -14,6 +14,9 @@ String harvestTypeLabel(HarvestType type) => switch (type) {
 String harvestNumber(num? value) =>
     value == null ? '—' : formatVietnameseNumber(value, decimalPlaces: 3);
 
+(num, String) displayHarvestWeight(num kilograms) =>
+    kilograms >= 1000 ? (kilograms / 1000, 'tấn') : (kilograms, 'kg');
+
 String _compactHarvestNumber(num value) {
   final (divisor, suffix) = switch (value.abs()) {
     >= 999950000000 => (1000000000000, 'nghìn tỷ'),
