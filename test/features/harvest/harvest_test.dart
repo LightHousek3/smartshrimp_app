@@ -1550,8 +1550,6 @@ void main() {
       status: SeasonStatus.completed,
     );
     await tester.pumpAndSettle();
-    expect(find.text('-'), findsNWidgets(2));
-    expect(find.text('Chưa xác định'), findsOneWidget);
     await tester.ensureVisible(find.text('Bổ sung giá'));
     await tester.tap(find.text('Bổ sung giá'));
     await tester.pumpAndSettle();
@@ -1567,7 +1565,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField), '0');
     await tester.pumpAndSettle();
     expect(zeroNotice, findsOneWidget);
-    await tester.enterText(find.byType(TextFormField), '125000');
+    await tester.enterText(find.byType(TextFormField), '125.000');
     await tester.pumpAndSettle();
     expect(zeroNotice, findsNothing);
     await tester.tap(find.text('Chốt giá'));

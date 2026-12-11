@@ -4,6 +4,8 @@ import 'package:smartshrimp_app/core/widgets/app_error_state.dart';
 import 'package:smartshrimp_app/app/theme/app_theme.dart';
 import 'package:smartshrimp_app/core/widgets/app_dialog.dart';
 import 'package:smartshrimp_app/core/widgets/app_notice.dart';
+import 'package:smartshrimp_app/core/utils/vietnamese_number.dart';
+import 'package:smartshrimp_app/core/utils/vietnamese_number_input_formatter.dart';
 import 'package:smartshrimp_app/features/harvest/domain/entities/harvest_event.dart';
 import 'package:smartshrimp_app/features/harvest/domain/harvest_policy.dart';
 import 'package:smartshrimp_app/features/harvest/presentation/view_models/harvest_controller.dart';
@@ -116,12 +118,14 @@ class _ConfirmHarvestPriceState extends ConsumerState<_ConfirmHarvestPrice> {
   String? _saveError;
   bool _saving = false;
 
-  double? get _value => double.tryParse(_price.trim().replaceAll(',', '.'));
+  double? get _value => parseVietnameseNumber(_price);
 
   String? _validate(String? text) {
     final raw = text?.trim() ?? '';
     if (raw.isEmpty) return 'Vui lòng nhập đơn giá.';
-    if (!RegExp(r'^\d+(?:[.,]\d{1,2})?$').hasMatch(raw)) {
+    final normalized = normalizeVietnameseNumber(raw);
+    if (normalized == null ||
+        !RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(normalized)) {
       return 'Nhập đơn giá với tối đa hai chữ số thập phân.';
     }
     final price = _value;
@@ -190,10 +194,13 @@ class _ConfirmHarvestPriceState extends ConsumerState<_ConfirmHarvestPrice> {
             children: [
               TextFormField(
                 enabled: !_saving,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
+                autovalidateMode: AutovalidateMode.onUnfocus,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
+                inputFormatters: const [
+                  VietnameseNumberInputFormatter(rejectNonNumeric: true),
+                ],
                 decoration: const InputDecoration(
                   labelText: 'Đơn giá (đ/kg)',
                   errorMaxLines: 3,

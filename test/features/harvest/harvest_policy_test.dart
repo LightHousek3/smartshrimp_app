@@ -92,6 +92,16 @@ void main() {
       }
       expect(
         isConfirmedHarvestTimeRejection(
+          const ApiException(
+            'rejected',
+            statusCode: 400,
+            details: {'code': harvestFinalBeforeMaterialUseCode},
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        isConfirmedHarvestTimeRejection(
           const ApiException('rejected', statusCode: 400),
         ),
         isFalse,

@@ -89,7 +89,7 @@ class SeasonMaterialCostCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 9),
                     _CostRow(
-                      label: 'Môi trường',
+                      label: 'Môi trường và vật tư khác',
                       amount: data.environment,
                       percent: data.proportion(data.environment),
                       color: const Color(0xFF7B5BD6),
@@ -151,9 +151,11 @@ class _CostRow extends StatelessWidget {
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 8),
-          Text(
-            label,
-            style: const TextStyle(color: AppColors.inkSoft, fontSize: 10),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(color: AppColors.inkSoft, fontSize: 10),
+            ),
           ),
           const SizedBox(width: 8),
           Expanded(
