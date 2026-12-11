@@ -21,6 +21,7 @@ void main() {
       await tester.pumpWidget(app(_costs()));
       expect(find.text('2.000.000 ₫'), findsOneWidget);
       expect(find.text('1.500.000 ₫'), findsOneWidget);
+      expect(find.text('Môi trường và vật tư khác'), findsOneWidget);
       expect(find.text('75%'), findsOneWidget);
       expect(find.text('10%'), findsOneWidget);
       expect(find.text('15%'), findsOneWidget);

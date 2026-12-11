@@ -3,6 +3,7 @@ import 'package:smartshrimp_app/features/season/domain/entities/aquaculture_seas
 
 const harvestNoteMaxLength = 500;
 const harvestTimeNotAfterLatestCode = 'HARVEST_TIME_NOT_AFTER_LATEST';
+const harvestFinalBeforeMaterialUseCode = 'HARVEST_FINAL_BEFORE_MATERIAL_USE';
 
 const _speciesThresholds = {
   ShrimpType.whiteleg: (
@@ -75,12 +76,15 @@ String? harvestPriceWarning(
       : null;
 }
 
-// Only this permanent server rejection confirms an uncertain write cannot commit.
+// A permanent chronology rejection confirms an uncertain write cannot commit.
 bool isConfirmedHarvestTimeRejection(Object error) =>
     error is AppException &&
     error.statusCode == 400 &&
     error.details is Map &&
-    (error.details as Map)['code'] == harvestTimeNotAfterLatestCode;
+    const {
+      harvestTimeNotAfterLatestCode,
+      harvestFinalBeforeMaterialUseCode,
+    }.contains((error.details as Map)['code']);
 
 // Match JavaScript UTF-16 length; Flutter's input limit counts graphemes instead.
 String? validateHarvestTextLength(
