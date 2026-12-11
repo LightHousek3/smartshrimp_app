@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:smartshrimp_app/app/theme/app_theme.dart';
-import 'package:smartshrimp_app/core/utils/vietnamese_number.dart';
 import 'package:smartshrimp_app/core/widgets/sticky_page_header.dart';
 import 'package:smartshrimp_app/features/rag/domain/entities/rag_models.dart';
 import 'package:smartshrimp_app/features/rag/presentation/widgets/rag_answer_body.dart';
@@ -346,40 +345,27 @@ class RagMessagePair extends StatelessWidget {
                 if (query.retrievedChunks.isNotEmpty)
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
-                    childrenPadding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
                     dense: true,
-                    title: Text(
-                      'Nguồn tham chiếu (${query.retrievedChunks.length})',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.ocean,
-                      ),
+                    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                    title: const Text(
+                      'Nguồn tham chiếu',
+                      style: TextStyle(fontSize: 11, color: AppColors.ocean),
                     ),
                     children: [
-                      for (final chunk in query.retrievedChunks)
+                      for (final source
+                          in query.retrievedChunks
+                              .map((chunk) => chunk.sourceFile)
+                              .toSet())
                         Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${chunk.sourceFile} · Phần ${chunk.chunkIndex + 1}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.ink,
-                                ),
-                              ),
-                              SelectableText(
-                                '${formatVietnameseNumber(chunk.similarity * 100, decimalPlaces: 1)}% tương đồng\n${chunk.content}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.inkMuted,
-                                  height: 1.5,
-                                ),
-                              ),
-                            ],
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            source,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.ink,
+                            ),
                           ),
                         ),
                     ],

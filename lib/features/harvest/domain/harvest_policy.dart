@@ -3,6 +3,7 @@ import 'package:smartshrimp_app/features/season/domain/entities/aquaculture_seas
 
 const harvestNoteMaxLength = 500;
 const harvestTimeNotAfterLatestCode = 'HARVEST_TIME_NOT_AFTER_LATEST';
+const harvestFinalBeforeMaterialUseCode = 'HARVEST_FINAL_BEFORE_MATERIAL_USE';
 
 const _speciesThresholds = {
   ShrimpType.whiteleg: (
@@ -18,7 +19,15 @@ const _speciesThresholds = {
 };
 
 const harvestUnusualSizeWarning =
-    'Cỡ tôm tính từ số lượng và sản lượng nằm ngoài khoảng 10–500 con/kg. Vui lòng kiểm tra lại trước khi lưu.';
+    'Cỡ tôm nằm ngoài khoảng 10–500 con/kg. Vui lòng kiểm tra lại trước khi lưu.';
+
+/// Match the server's half-up rounding for kilograms (3 places) and size (2).
+int estimateHarvestCount(num weightKg, num sizePerKg) {
+  final grams = BigInt.from((weightKg * 1000).round());
+  final sizeHundredths = BigInt.from((sizePerKg * 100).round());
+  final scale = BigInt.from(100000);
+  return ((grams * sizeHundredths + scale ~/ BigInt.two) ~/ scale).toInt();
+}
 
 /// Match the server's half-up rounding using integer count and grams.
 double roundedHarvestSize(num count, num weightKg) {
@@ -35,20 +44,17 @@ double roundedHarvestSize(num count, num weightKg) {
 }
 
 String? harvestSizeWarning(
-  num count,
-  num weight,
+  num size,
   ShrimpType species, {
   required bool enabled,
 }) {
   final ranges = enabled ? _speciesThresholds[species] : null;
   if (ranges == null) {
-    final size = count / weight;
     return size < 10 || size > 500 ? harvestUnusualSizeWarning : null;
   }
   final (_, min, max, _) = ranges.size;
-  final size = roundedHarvestSize(count, weight);
   return size < min || size > max
-      ? 'Cỡ tôm nằm ngoài khoảng thường gặp $min–$max con/kg. Kiểm tra lại khối lượng hoặc số con.'
+      ? 'Cỡ tôm nằm ngoài khoảng thường gặp $min–$max con/kg. Kiểm tra lại khối lượng hoặc cỡ tôm.'
       : null;
 }
 
@@ -70,12 +76,15 @@ String? harvestPriceWarning(
       : null;
 }
 
-// Only this permanent server rejection confirms an uncertain write cannot commit.
+// A permanent chronology rejection confirms an uncertain write cannot commit.
 bool isConfirmedHarvestTimeRejection(Object error) =>
     error is AppException &&
     error.statusCode == 400 &&
     error.details is Map &&
-    (error.details as Map)['code'] == harvestTimeNotAfterLatestCode;
+    const {
+      harvestTimeNotAfterLatestCode,
+      harvestFinalBeforeMaterialUseCode,
+    }.contains((error.details as Map)['code']);
 
 // Match JavaScript UTF-16 length; Flutter's input limit counts graphemes instead.
 String? validateHarvestTextLength(

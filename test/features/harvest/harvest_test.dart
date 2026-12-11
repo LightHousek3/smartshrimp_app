@@ -1106,7 +1106,7 @@ void main() {
   ) async {
     await mount(tester, _HarvestRepo(), route: '/harvests/create');
     await tester.pumpAndSettle();
-    for (final key in ['weight', 'count', 'price']) {
+    for (final key in ['weight', 'size', 'price']) {
       final finder = find.byKey(ValueKey('harvest-field-$key'));
       final field = tester.widget<TextFormField>(finder);
       expect(field.validator!('abc'), 'Vui lòng chỉ nhập số');
@@ -1128,7 +1128,10 @@ void main() {
         );
         expect(field.validator!('1,23'), isNull);
       } else {
-        expect(field.validator!('1.2'), 'Vui lòng nhập số nguyên');
+        expect(
+          field.validator!('10,123'),
+          'Chỉ nhập tối đa 2 chữ số sau dấu phẩy',
+        );
       }
       await tester.enterText(finder, '12');
       await tester.enterText(finder, '12abc');
@@ -1142,100 +1145,102 @@ void main() {
   });
 
   for (final finalHarvest in [false, true]) {
-    for (final count in [999, 1000, 50000, 50001]) {
-      testWidgets(
-        'size warning before save: final=$finalHarvest count=$count',
-        (tester) async {
-          final repo = _HarvestRepo();
-          await mount(tester, repo, route: '/harvests/create');
+    for (final size in ['9,99', '10', '500', '500,01']) {
+      testWidgets('size warning before save: final=$finalHarvest size=$size', (
+        tester,
+      ) async {
+        final repo = _HarvestRepo();
+        await mount(tester, repo, route: '/harvests/create');
+        await tester.pumpAndSettle();
+        if (finalHarvest) {
+          await tester.tap(find.text('Thu hoạch cuối'));
           await tester.pumpAndSettle();
-          if (finalHarvest) {
-            await tester.tap(find.text('Thu hoạch cuối'));
-            await tester.pumpAndSettle();
+        }
+        for (final entry in {
+          'weight': '100',
+          'size': size,
+          'price': '180000',
+          'buyer': 'Người mua',
+        }.entries) {
+          await tester.enterText(
+            find.byKey(ValueKey('harvest-field-${entry.key}')),
+            entry.value,
+          );
+        }
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Chọn ngày và giờ...'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Chọn ngày và giờ...'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        final submit = find.text(
+          finalHarvest ? 'Ghi nhận thu hoạch cuối' : 'Ghi nhận thu tỉa',
+        );
+        await tester.ensureVisible(submit);
+        await tester.pumpAndSettle();
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        final standaloneWarning = find.text('Cỡ tôm ngoài khoảng thường gặp');
+        final sizeWarning = find.textContaining(
+          'nằm ngoài khoảng 10–500 con/kg',
+        );
+        if (size == '9,99' || size == '500,01') {
+          expect(sizeWarning, findsOneWidget);
+          expect(
+            standaloneWarning,
+            finalHarvest ? findsOneWidget : findsNothing,
+          );
+          if (!finalHarvest) {
+            expect(find.text('Xác nhận thu tỉa'), findsOneWidget);
           }
-          for (final entry in {
-            'weight': '100',
-            'count': '$count',
-            'price': '180000',
-            'buyer': 'Người mua',
-          }.entries) {
-            await tester.enterText(
-              find.byKey(ValueKey('harvest-field-${entry.key}')),
-              entry.value,
-            );
-          }
-          FocusManager.instance.primaryFocus?.unfocus();
+          expect(repo.bodies, isEmpty);
+          await tester.tap(find.text('Kiểm tra lại'));
           await tester.pumpAndSettle();
-          await tester.ensureVisible(find.text('Chọn ngày và giờ...'));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Chọn ngày và giờ...'));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('OK'));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('OK'));
-          await tester.pumpAndSettle();
-          final submit = find.text(
-            finalHarvest ? 'Ghi nhận thu hoạch cuối' : 'Ghi nhận thu tỉa',
+          expect(repo.bodies, isEmpty);
+          expect(
+            tester
+                .widget<TextFormField>(
+                  find.byKey(const ValueKey('harvest-field-size')),
+                )
+                .controller!
+                .text,
+            size,
           );
           await tester.ensureVisible(submit);
           await tester.pumpAndSettle();
           await tester.tap(submit);
           await tester.pumpAndSettle();
-          final standaloneWarning = find.text('Cỡ tôm ngoài khoảng thường gặp');
-          final sizeWarning = find.textContaining(
-            'nằm ngoài khoảng 10–500 con/kg',
-          );
-          if (count < 1000 || count > 50000) {
-            expect(sizeWarning, findsOneWidget);
-            expect(
-              standaloneWarning,
-              finalHarvest ? findsOneWidget : findsNothing,
-            );
-            if (!finalHarvest) {
-              expect(find.text('Xác nhận thu tỉa'), findsOneWidget);
-            }
-            expect(repo.bodies, isEmpty);
-            await tester.tap(find.text('Kiểm tra lại'));
+          if (finalHarvest) {
+            await tester.tap(find.text('Vẫn lưu'));
             await tester.pumpAndSettle();
-            expect(repo.bodies, isEmpty);
-            expect(
-              tester
-                  .widget<TextFormField>(
-                    find.byKey(const ValueKey('harvest-field-count')),
-                  )
-                  .controller!
-                  .text,
-              count == 50001 ? '50.001' : '$count',
-            );
-            await tester.ensureVisible(submit);
-            await tester.pumpAndSettle();
-            await tester.tap(submit);
-            await tester.pumpAndSettle();
-            if (finalHarvest) {
-              await tester.tap(find.text('Vẫn lưu'));
-              await tester.pumpAndSettle();
-            } else {
-              expect(sizeWarning, findsOneWidget);
-            }
           } else {
-            expect(sizeWarning, findsNothing);
-            expect(standaloneWarning, findsNothing);
+            expect(sizeWarning, findsOneWidget);
           }
-          expect(
-            find.text(
-              finalHarvest ? 'Xác nhận thu hoạch cuối' : 'Xác nhận thu tỉa',
-            ),
-            findsOneWidget,
-          );
-          expect(repo.bodies, isEmpty);
-          await tester.tap(find.text('Xác nhận'));
-          await tester.pumpAndSettle();
-          expect(repo.bodies, hasLength(1));
-          expect(repo.bodies.single['quantityCount'], count);
-          expect(repo.bodies.single['totalWeightKg'], 100);
-          expect(tester.takeException(), isNull);
-        },
-      );
+        } else {
+          expect(sizeWarning, findsNothing);
+          expect(standaloneWarning, findsNothing);
+        }
+        expect(
+          find.text(
+            finalHarvest ? 'Xác nhận thu hoạch cuối' : 'Xác nhận thu tỉa',
+          ),
+          findsOneWidget,
+        );
+        expect(repo.bodies, isEmpty);
+        await tester.tap(find.text('Xác nhận'));
+        await tester.pumpAndSettle();
+        expect(repo.bodies, hasLength(1));
+        expect(
+          repo.bodies.single['avgSizePerKg'],
+          double.parse(size.replaceAll(',', '.')),
+        );
+        expect(repo.bodies.single['totalWeightKg'], 100);
+        expect(tester.takeException(), isNull);
+      });
     }
   }
 
@@ -1244,9 +1249,9 @@ void main() {
     (tester) async {
       await mount(tester, _HarvestRepo(), route: '/harvests/create');
       await tester.pumpAndSettle();
-      for (final count in ['10000', '20000', '100001', '']) {
+      for (final count in ['10', '20', '100', '']) {
         await tester.enterText(
-          find.byKey(const ValueKey('harvest-field-count')),
+          find.byKey(const ValueKey('harvest-field-size')),
           count,
         );
         await tester.pumpAndSettle();
@@ -1363,6 +1368,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chi tiết thu hoạch'), findsOneWidget);
     expect(find.text('Sản lượng và giá bán'), findsOneWidget);
+    expect(find.text('620 kg'), findsNWidgets(2));
     expect(find.text('117,8 tr đ'), findsNWidgets(2));
     await capture(tester, 'detail');
     expect(tester.takeException(), isNull);
@@ -1404,6 +1410,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final (kilograms, weightLabel, revenue, revenueLabel) in [
+    (1000.0, '1 tấn', null, '-'),
+    (1250.0, '1,25 tấn', 0.0, '0 đ'),
+  ]) {
+    testWidgets('list formats $kilograms kg and revenue as $revenueLabel', (
+      tester,
+    ) async {
+      final event = HarvestEvent.fromJson(eventJson()).copyWith(
+        totalWeightKg: kilograms,
+        pricePerKg: revenue,
+        totalRevenue: revenue,
+      );
+      final repo = _HarvestRepo()
+        ..result = page(items: [event]).copyWith(
+          totalWeightKg: kilograms,
+          totalRevenue: revenue ?? 0,
+          unpricedHarvests: revenue == null ? 1 : 0,
+        );
+      await mount(tester, repo);
+      await tester.pumpAndSettle();
+      expect(find.text(weightLabel), findsNWidgets(2));
+      if (revenue == null) {
+        expect(find.text(revenueLabel), findsNWidgets(2));
+      } else {
+        // The known zero price also displays as 0 đ.
+        expect(find.text(revenueLabel), findsNWidgets(3));
+      }
+      expect(find.text('Chưa xác định'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'final harvest groups species, price and DOC warnings in one dialog',
     (tester) async {
@@ -1420,7 +1458,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Thu hoạch cuối'));
       await tester.pumpAndSettle();
-      await _fillHarvestFacts(tester, weight: '10', count: '1600');
+      await _fillHarvestFacts(tester, weight: '10', size: '160');
       await tester.enterText(
         find.byKey(const ValueKey('harvest-field-price')),
         '30000',
@@ -1455,6 +1493,10 @@ void main() {
           await tester.pumpAndSettle();
         }
         expect(find.text('Nhập giá bán'), findsOneWidget);
+        expect(
+          find.text('Nếu để trống giá bán để có thể cập nhật sau'),
+          findsOneWidget,
+        );
         final banner = find.byType(AppFormMessageBanner);
         expect(banner, findsOneWidget);
         final notice = tester.widget<AppFormMessageBanner>(banner);
@@ -1486,7 +1528,7 @@ void main() {
         await tester.tap(find.text('Xác nhận'));
         await tester.pumpAndSettle();
         expect(repo.bodies.single.containsKey('pricePerKg'), isFalse);
-        expect(repo.bodies.single['quantityCount'], 100);
+        expect(repo.bodies.single['avgSizePerKg'], 10);
       },
     );
   }
@@ -1508,7 +1550,6 @@ void main() {
       status: SeasonStatus.completed,
     );
     await tester.pumpAndSettle();
-    expect(find.text('Chưa xác định'), findsWidgets);
     await tester.ensureVisible(find.text('Bổ sung giá'));
     await tester.tap(find.text('Bổ sung giá'));
     await tester.pumpAndSettle();
@@ -1524,7 +1565,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField), '0');
     await tester.pumpAndSettle();
     expect(zeroNotice, findsOneWidget);
-    await tester.enterText(find.byType(TextFormField), '125000');
+    await tester.enterText(find.byType(TextFormField), '125.000');
     await tester.pumpAndSettle();
     expect(zeroNotice, findsNothing);
     await tester.tap(find.text('Chốt giá'));
@@ -1612,9 +1653,9 @@ void main() {
       await mount(tester, repo, route: '/harvests/create');
       await tester.pumpAndSettle();
       for (final entry in {
-        'weight': '100000',
+        'weight': '10000',
         'price': '120.000',
-        'count': '100001',
+        'size': '50',
         'buyer': 'Người mua',
         'contact': '0901234567',
         'note': 'Ghi chú cũ',
@@ -1654,7 +1695,7 @@ void main() {
       for (final field in [
         'weight',
         'price',
-        'count',
+        'size',
         'buyer',
         'contact',
         'note',
@@ -1695,7 +1736,7 @@ void main() {
           find.byKey(const ValueKey('harvest-field-weight')),
           '480',
         );
-        await _fillHarvestFacts(tester, weight: '480', count: '48000');
+        await _fillHarvestFacts(tester, weight: '480', size: '100');
         FocusManager.instance.primaryFocus?.unfocus();
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Chọn ngày và giờ...'));
@@ -1758,10 +1799,10 @@ void main() {
         '10',
       );
       await tester.enterText(
-        find.byKey(const ValueKey('harvest-field-count')),
-        '99300',
+        find.byKey(const ValueKey('harvest-field-size')),
+        '99,3',
       );
-      await _fillHarvestFacts(tester, weight: '1000', count: '99300');
+      await _fillHarvestFacts(tester, weight: '1000', size: '99,3');
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Chọn ngày và giờ...'));
@@ -1919,14 +1960,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('trong ao: 650 con'), findsOneWidget);
-    await _fillHarvestFacts(tester, weight: '10', count: '200');
+    await _fillHarvestFacts(tester, weight: '10', size: '20');
     await tester.enterText(
       find.byKey(const ValueKey('harvest-field-weight')),
       '10',
     );
     await tester.enterText(
-      find.byKey(const ValueKey('harvest-field-count')),
-      '200',
+      find.byKey(const ValueKey('harvest-field-size')),
+      '20',
     );
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Chọn ngày và giờ...'));
@@ -1955,7 +1996,7 @@ void main() {
     expect(find.textContaining('Lưu ý: Thu hoạch sau'), findsOneWidget);
     await tester.tap(find.text('Xác nhận'));
     await tester.pumpAndSettle();
-    expect(repo.bodies.single['quantityCount'], 200);
+    expect(repo.bodies.single['avgSizePerKg'], 20);
     expect(repo.bodies.single.containsKey('estimatedRemainingCount'), isFalse);
     expect(find.text('Danh sách thu hoạch'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -1972,7 +2013,7 @@ void main() {
         'Loại thu hoạch',
         'Thời điểm thu hoạch',
         'Sản lượng (kg)',
-        'Số lượng thu hoạch (con)',
+        'Cỡ tôm (con/kg)',
         'Giá bán (đ/kg)',
         'Tên người mua',
       ]) {
@@ -1988,21 +2029,21 @@ void main() {
           tester.state<FormFieldState<String>>(field(name)).errorText;
 
       await tester.enterText(field('weight'), '100');
-      await tester.enterText(field('count'), '1');
+      await tester.enterText(field('size'), '0,5');
       await tester.pumpAndSettle();
       expect(error('weight'), isNull);
-      expect(error('count'), isNull);
+      expect(error('size'), isNull);
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
-      expect(error('weight'), contains('Cỡ tôm'));
-      expect(error('count'), contains('Cỡ tôm'));
+      expect(error('weight'), isNull);
+      expect(error('size'), contains('Cỡ tôm'));
       expect(error('price'), isNull);
       expect(error('buyer'), isNull);
 
-      await tester.enterText(field('count'), '1000');
+      await tester.enterText(field('size'), '10');
       await tester.pumpAndSettle();
       expect(error('weight'), isNull);
-      expect(error('count'), isNull);
+      expect(error('size'), isNull);
       expect(error('price'), isNull);
       expect(error('buyer'), isNull);
 
@@ -2013,166 +2054,105 @@ void main() {
     },
   );
 
-  for (final (weight, expectedSize) in [('100', '0,01'), ('1000', '< 0,01')]) {
-    testWidgets(
-      'partial harvest shows small size $expectedSize after leaving the count field',
-      (tester) async {
-        final repo = _HarvestRepo();
-        await mount(tester, repo, route: '/harvests/create');
-        await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byKey(const ValueKey('harvest-field-weight')),
-          weight,
-        );
-        await tester.pump();
-        expect(find.textContaining('Cỡ tôm (số lượng'), findsNothing);
-        await tester.enterText(
-          find.byKey(const ValueKey('harvest-field-count')),
-          '1',
-        );
-        await tester.pumpAndSettle();
-        expect(find.textContaining('Cỡ tôm (số lượng'), findsNothing);
-        FocusManager.instance.primaryFocus?.unfocus();
-        await tester.pumpAndSettle();
-        for (final field in ['weight', 'count']) {
-          final error = tester
-              .widget<TextFormField>(
-                find.byKey(ValueKey('harvest-field-$field')),
-              )
-              .forceErrorText;
-          expect(error, contains('Cỡ tôm'));
-          expect(error, contains('$expectedSize con/kg'));
-          expect(error, isNot(contains(': 0 con/kg')));
-        }
-        await tester.enterText(
-          find.byKey(const ValueKey('harvest-field-weight')),
-          '1,005',
-        );
-        await tester.pumpAndSettle();
-        expect(find.textContaining('Cỡ tôm (số lượng'), findsNothing);
-        expect(repo.bodies, isEmpty);
-        expect(tester.takeException(), isNull);
-      },
-    );
+  testWidgets(
+    'shows the estimate on entry and in confirmation, and sends size',
+    (tester) async {
+      final repo = _HarvestRepo()
+        ..result = page().copyWith(speciesThresholdsEnabled: true);
+      await mount(tester, repo, route: '/harvests/create');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Số con ước tính:'), findsNothing);
+      await _fillHarvestFacts(tester, weight: '800', size: '50');
+      await tester.pumpAndSettle();
+      expect(find.text('Số con ước tính: ~40.000 con'), findsOneWidget);
+      expect(repo.bodies, isEmpty);
+      await _pickHarvestTime(tester);
+      await _pressHarvest(tester);
+      expect(
+        find.textContaining('Số lượng thu (ước tính): ~40.000 con'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Xác nhận'));
+      await tester.pumpAndSettle();
+      expect(repo.bodies.single['avgSizePerKg'], 50);
+      expect(repo.bodies.single, isNot(contains('quantityCount')));
+    },
+  );
+
+  for (final (weight, size, error) in [
+    ('800', '', 'Vui lòng nhập cỡ tôm (con/kg) khi ghi thu hoạch.'),
+    ('800', '5', 'Cỡ tôm phải từ 10 đến 500 con/kg.'),
+    ('800', '600', 'Cỡ tôm phải từ 10 đến 500 con/kg.'),
+    ('0,001', '10', 'Số con ước tính phải lớn hơn 0.'),
+  ]) {
+    testWidgets('blocks invalid size inputs inline: $weight kg at $size', (
+      tester,
+    ) async {
+      final repo = _HarvestRepo()
+        ..result = page().copyWith(speciesThresholdsEnabled: true);
+      await mount(tester, repo, route: '/harvests/create');
+      await tester.pumpAndSettle();
+      await _fillHarvestFacts(tester, weight: weight, size: size);
+      await _pickHarvestTime(tester);
+      await _pressHarvest(tester);
+      final field = find.byKey(const ValueKey('harvest-field-size'));
+      expect(
+        tester.state<FormFieldState<String>>(field).errorText,
+        contains(error),
+      );
+      expect(find.text('Xác nhận thu tỉa'), findsNothing);
+      expect(repo.bodies, isEmpty);
+    });
   }
 
-  testWidgets('count and price show validation after leaving the field', (
+  testWidgets('detail shows the estimated count with a regular harvest ID', (
+    tester,
+  ) async {
+    final repo = _HarvestRepo()
+      ..detailResult = HarvestEvent.fromJson(eventJson()).copyWith(
+        id: '11111111-1111-4111-8111-111111111111',
+        totalWeightKg: 1250,
+        quantityCount: '40000',
+        avgSizePerKg: 50,
+      );
+    await mount(tester, repo, route: '/harvests/harvest-1');
+    await tester.pumpAndSettle();
+    expect(find.text('1,25 tấn'), findsNWidgets(2));
+    expect(find.text('~40.000 con'), findsOneWidget);
+    expect(find.text('~40.000 con (ước tính)'), findsNothing);
+    expect(find.text('50 con/kg'), findsOneWidget);
+  });
+
+  testWidgets('price still validates against the policy after blur', (
     tester,
   ) async {
     final repo = _HarvestRepo()
       ..result = page().copyWith(speciesThresholdsEnabled: true);
     await mount(tester, repo, route: '/harvests/create');
     await tester.pumpAndSettle();
-    final count = find.byKey(const ValueKey('harvest-field-count'));
     final price = find.byKey(const ValueKey('harvest-field-price'));
-    await tester.enterText(
-      find.byKey(const ValueKey('harvest-field-weight')),
-      '10',
-    );
-    await tester.enterText(count, '1');
-    await tester.pumpAndSettle();
-    expect(tester.widget<TextFormField>(count).forceErrorText, isNull);
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<TextFormField>(count).forceErrorText,
-      contains('vô lý'),
-    );
-
     await tester.ensureVisible(price);
     await tester.enterText(price, '100');
     await tester.pumpAndSettle();
-    final priceError = find.textContaining('Đơn giá phải từ');
-    expect(priceError, findsNothing);
+    final error = find.textContaining('Đơn giá phải từ');
+    expect(error, findsNothing);
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    expect(priceError, findsOneWidget);
+    expect(error, findsOneWidget);
   });
 
-  for (final isFinal in [false, true]) {
-    testWidgets(
-      'size validation waits for the weight field when count is entered first (final: $isFinal)',
-      (tester) async {
-        final repo = _HarvestRepo()
-          ..result = page().copyWith(speciesThresholdsEnabled: true);
-        await mount(tester, repo, route: '/harvests/create');
-        await tester.pumpAndSettle();
-        if (isFinal) {
-          await tester.tap(find.text('Thu hoạch cuối'));
-          await tester.pumpAndSettle();
-        }
-        final count = find.byKey(const ValueKey('harvest-field-count'));
-        final weight = find.byKey(const ValueKey('harvest-field-weight'));
-        final sizeError = find.textContaining('Cỡ tôm (số lượng');
-        await tester.enterText(count, '20000');
-        await tester.pumpAndSettle();
-        await tester.enterText(weight, '1');
-        await tester.pumpAndSettle();
-        expect(sizeError, findsNothing);
-
-        FocusManager.instance.primaryFocus?.unfocus();
-        await tester.pumpAndSettle();
-        expect(sizeError, findsNWidgets(2));
-
-        await tester.enterText(weight, '400');
-        await tester.pumpAndSettle();
-        expect(sizeError, findsNothing);
-        FocusManager.instance.primaryFocus?.unfocus();
-        await tester.pumpAndSettle();
-        expect(sizeError, findsNothing);
-        expect(repo.bodies, isEmpty);
-      },
-    );
-  }
-
-  testWidgets('invalid size marks only the quantity and weight fields', (
-    tester,
-  ) async {
-    final repo = _HarvestRepo();
-    await mount(tester, repo, route: '/harvests/create');
-    await tester.pumpAndSettle();
-    await _fillHarvestFacts(tester, weight: '1', count: '50000');
-    for (final field in ['weight', 'count']) {
-      expect(
-        tester
-            .widget<TextFormField>(find.byKey(ValueKey('harvest-field-$field')))
-            .forceErrorText,
-        contains('vô lý'),
-      );
-    }
-    expect(find.text('Số lượng thu hoạch chưa hợp lệ'), findsNothing);
-    await _pressHarvest(tester);
-    expect(find.text('Số lượng thu hoạch chưa hợp lệ'), findsOneWidget);
-    expect(repo.bodies, isEmpty);
-    await tester.tap(find.text('Kiểm tra lại'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('harvest-field-weight')),
-      '5',
-    );
-    await tester.pumpAndSettle();
-    for (final field in ['weight', 'count']) {
-      expect(
-        tester
-            .widget<TextFormField>(find.byKey(ValueKey('harvest-field-$field')))
-            .forceErrorText,
-        isNull,
-      );
-    }
-  });
-
-  for (final invalidCount in ['', '200000', '200001', '9007199254740992']) {
-    testWidgets('invalid partial count $invalidCount cannot be submitted', (
+  for (final invalidSize in ['200', '200,01', '10001']) {
+    testWidgets('invalid partial size $invalidSize cannot be submitted', (
       tester,
     ) async {
       final repo = _HarvestRepo()
         ..result = page().copyWith(availableQuantityCount: '200000');
       await mount(tester, repo, route: '/harvests/create');
       await tester.pumpAndSettle();
-      await _fillHarvestFacts(tester, weight: '1000', count: invalidCount);
+      await _fillHarvestFacts(tester, weight: '1000', size: invalidSize);
       await _pressHarvest(tester);
       expect(repo.bodies, isEmpty);
-      if (invalidCount == '9007199254740992') {
+      if (invalidSize == '10001') {
         expect(find.text('Giá trị quá lớn'), findsOneWidget);
       } else {
         expect(find.text('Số lượng thu hoạch chưa hợp lệ'), findsOneWidget);
@@ -2180,14 +2160,14 @@ void main() {
         await tester.pumpAndSettle();
       }
       await tester.enterText(
-        find.byKey(const ValueKey('harvest-field-count')),
-        '100000',
+        find.byKey(const ValueKey('harvest-field-size')),
+        '100',
       );
       await tester.pumpAndSettle();
       expect(
         tester
             .widget<TextFormField>(
-              find.byKey(const ValueKey('harvest-field-count')),
+              find.byKey(const ValueKey('harvest-field-size')),
             )
             .forceErrorText,
         isNull,
@@ -2213,7 +2193,7 @@ void main() {
         );
       await mount(tester, repo, route: '/harvests/create');
       await tester.pumpAndSettle();
-      await _fillHarvestFacts(tester, weight: '1000', count: '100000');
+      await _fillHarvestFacts(tester, weight: '1000', size: '100');
       await _pickHarvestTime(tester);
       await _pressHarvest(tester);
       await tester.tap(find.text('Xác nhận'));
@@ -2225,15 +2205,15 @@ void main() {
       expect(find.textContaining('trong ao: 190.000 con'), findsOneWidget);
       repo.recordError = null;
       await tester.enterText(
-        find.byKey(const ValueKey('harvest-field-count')),
-        '90000',
+        find.byKey(const ValueKey('harvest-field-size')),
+        '90',
       );
       await tester.pumpAndSettle();
       await _pressHarvest(tester);
       expect(repo.keys, hasLength(1));
       await tester.tap(find.text('Xác nhận'));
       await tester.pumpAndSettle();
-      expect(repo.bodies.last['quantityCount'], 90000);
+      expect(repo.bodies.last['avgSizePerKg'], 90);
       expect(repo.bodies.last.containsKey('estimatedRemainingCount'), isFalse);
       expect(repo.keys, hasLength(2));
       expect(repo.keys.first, isNot(repo.keys.last));
@@ -2287,7 +2267,7 @@ void main() {
       await mount(tester, _HarvestRepo(), route: '/harvests/create');
       await tester.pumpAndSettle();
       final estimate = find.byKey(const ValueKey('harvest-available-count'));
-      final count = find.byKey(const ValueKey('harvest-field-count'));
+      final count = find.byKey(const ValueKey('harvest-field-size'));
       final reason = find.byKey(const ValueKey('harvest-field-variance'));
       expect(find.textContaining('trong ao: 100.000 con'), findsOneWidget);
       expect(reason, findsNothing);
@@ -2295,7 +2275,7 @@ void main() {
         tester.getBottomLeft(estimate).dy,
         lessThan(tester.getTopLeft(count).dy),
       );
-      await tester.enterText(count, '10000');
+      await tester.enterText(count, '10');
       await tester.pumpAndSettle();
       expect(reason, findsNothing);
       FocusManager.instance.primaryFocus?.unfocus();
@@ -2305,10 +2285,12 @@ void main() {
       await tester.tap(find.text('Thu hoạch cuối'));
       await tester.pumpAndSettle();
       expect(reason, findsNothing);
-      await tester.enterText(count, '100001');
+      final weight = find.byKey(const ValueKey('harvest-field-weight'));
+      await tester.enterText(weight, '1000,01');
+      await tester.enterText(count, '100');
       await tester.pumpAndSettle();
       expect(reason, findsOneWidget);
-      await tester.enterText(count, '100000');
+      await tester.enterText(weight, '1000');
       await tester.pumpAndSettle();
       expect(reason, findsNothing);
     },
@@ -2552,7 +2534,7 @@ void main() {
     await tester.pumpAndSettle();
     for (final entry in {
       'weight': '1000',
-      'count': '50000',
+      'size': '50',
       'price': '120000',
       'buyer': 'Người mua',
     }.entries) {
@@ -2609,7 +2591,7 @@ void main() {
           );
         await mount(tester, repo, route: '/harvests/create');
         await tester.pumpAndSettle();
-        await _fillHarvestFacts(tester, weight: '10000', count: '600000');
+        await _fillHarvestFacts(tester, weight: '10000', size: '60');
         await _pressHarvest(tester);
         expect(find.text('Số lượng thu hoạch chưa hợp lệ'), findsOneWidget);
         expect(
@@ -2651,7 +2633,8 @@ void main() {
           await tester.tap(find.text('Thu hoạch cuối'));
           await tester.pumpAndSettle();
         }
-        await _fillHarvestFacts(tester, weight: '1000', count: '$count');
+        final weight = (count / 100).toStringAsFixed(2).replaceAll('.', ',');
+        await _fillHarvestFacts(tester, weight: weight, size: '100');
         await _pickHarvestTime(tester);
         final reason = find.byKey(const ValueKey('harvest-field-variance'));
         final needsReason = isFinal && count > 100000;
@@ -2683,7 +2666,7 @@ void main() {
         );
         await tester.tap(find.text('Xác nhận'));
         await tester.pumpAndSettle();
-        expect(repo.bodies.single['quantityCount'], count);
+        expect(repo.bodies.single['avgSizePerKg'], 100);
         expect(
           repo.bodies.single['varianceReason'],
           needsReason ? 'Đã đếm lại số tôm' : isNull,
@@ -2721,15 +2704,15 @@ void main() {
         await tester.tap(find.text('Thu hoạch cuối'));
         await tester.pumpAndSettle();
       }
-      await _fillHarvestFacts(tester, weight: '10', count: '1000');
+      await _fillHarvestFacts(tester, weight: '10', size: '100');
       await _pickHarvestTime(tester);
       await _pressHarvest(tester, finalHarvest: isFinal);
       await tester.tap(find.text('Xác nhận'));
       await tester.pumpAndSettle();
       expect(repo.bodies, hasLength(1));
       expect(find.textContaining('trong ao: 900 con'), findsOneWidget);
-      final count = find.byKey(const ValueKey('harvest-field-count'));
-      expect(tester.widget<TextFormField>(count).controller!.text, '1.000');
+      final count = find.byKey(const ValueKey('harvest-field-size'));
+      expect(tester.widget<TextFormField>(count).controller!.text, '100');
       final reason = find.byKey(const ValueKey('harvest-field-variance'));
       if (!isFinal) {
         expect(
@@ -2785,7 +2768,7 @@ void main() {
       expect(find.text('Thu hoạch đang chờ xác nhận'), findsNothing);
       for (final entry in {
         'weight': '620',
-        'count': '31.000',
+        'size': '50',
         'price': '120.000',
         'buyer': 'Buyer',
         'contact': '0901234567',
@@ -2835,7 +2818,6 @@ void main() {
       );
       for (final field in [
         'totalWeightKg',
-        'quantityCount',
         'pricePerKg',
         'buyerName',
         'buyerContact',
@@ -2843,6 +2825,9 @@ void main() {
       ]) {
         expect(repo.bodies.last[field], body[field]);
       }
+      expect(repo.bodies.first['quantityCount'], 31000);
+      expect(repo.bodies.last['avgSizePerKg'], 50);
+      expect(repo.bodies.last, isNot(contains('quantityCount')));
       expect(repo.bodies.first['varianceReason'], 'Original correction');
       expect(repo.bodies.last.containsKey('varianceReason'), isFalse);
     },
@@ -2862,8 +2847,8 @@ void main() {
           await tester.tap(find.text('Thu hoạch cuối'));
           await tester.pumpAndSettle();
           await tester.enterText(
-            find.byKey(const ValueKey('harvest-field-count')),
-            '100001',
+            find.byKey(const ValueKey('harvest-field-weight')),
+            '1100',
           );
           await tester.pumpAndSettle();
         }
@@ -3119,11 +3104,11 @@ class _Session implements SessionStore {
 Future<void> _fillHarvestFacts(
   WidgetTester tester, {
   String weight = '10',
-  String count = '100',
+  String size = '10',
 }) async {
   for (final entry in {
     'weight': weight,
-    'count': count,
+    'size': size,
     'price': '120000',
     'buyer': 'Buyer',
   }.entries) {

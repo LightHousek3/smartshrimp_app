@@ -32,12 +32,15 @@ void main() {
       expect(harvestSizeLimits(ShrimpType.whiteleg, enabled: true), (10, 500));
       expect(harvestSizeLimits(ShrimpType.blackTiger, enabled: true), (4, 200));
       expect(roundedHarvestSize(19995, 1000), 20);
+      expect(estimateHarvestCount(50.5, 19.8), 1000);
+      expect(estimateHarvestCount(0.075, 100), 8);
+      expect(estimateHarvestCount(0.001, 10), 0);
       expect(
-        harvestSizeWarning(19995, 1000, ShrimpType.whiteleg, enabled: true),
+        harvestSizeWarning(20, ShrimpType.whiteleg, enabled: true),
         isNull,
       );
       expect(
-        harvestSizeWarning(400, 1, ShrimpType.whiteleg, enabled: true),
+        harvestSizeWarning(19.99, ShrimpType.whiteleg, enabled: true),
         isNotNull,
       );
       expect(harvestPriceError(0, enabled: true), isNull);
@@ -87,6 +90,16 @@ void main() {
           status == 400,
         );
       }
+      expect(
+        isConfirmedHarvestTimeRejection(
+          const ApiException(
+            'rejected',
+            statusCode: 400,
+            details: {'code': harvestFinalBeforeMaterialUseCode},
+          ),
+        ),
+        isTrue,
+      );
       expect(
         isConfirmedHarvestTimeRejection(
           const ApiException('rejected', statusCode: 400),

@@ -125,19 +125,44 @@ void main() {
           expect(find.byType(ExpansionTile), findsNothing);
         } else {
           expect(find.text('Không có nguồn tham chiếu.'), findsNothing);
-          await tester.ensureVisible(find.text('Nguồn tham chiếu (1)'));
-          await tester.tap(find.text('Nguồn tham chiếu (1)'));
+          final references = find.text('Nguồn tham chiếu');
+          expect(references, findsOneWidget);
+          expect(find.text(_chunk.sourceFile), findsNothing);
+          await tester.ensureVisible(references);
+          await tester.tap(references);
           await tester.pumpAndSettle();
-          expect(find.text('huong-dan.pdf · Phần 3'), findsOneWidget);
+          expect(find.text(_chunk.sourceFile), findsOneWidget);
+          expect(find.textContaining('Phần 3'), findsNothing);
+          expect(find.textContaining('% tương đồng'), findsNothing);
+          expect(find.text(_chunk.content), findsNothing);
+          expect(find.byType(ExpansionTile), findsOneWidget);
           expect(
-            find.text('32,5% tương đồng\n${_chunk.content}'),
-            findsOneWidget,
+            tester.widget<RagAnswerBody>(find.byType(RagAnswerBody)).text,
+            _answer,
           );
+          await tester.tap(references);
+          await tester.pumpAndSettle();
+          expect(find.text(_chunk.sourceFile), findsNothing);
         }
         expect(tester.takeException(), isNull);
       });
     }
   }
+
+  testWidgets('lists each source file once when it has multiple excerpts', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _query(
+        RagQueryStatus.answered,
+      ).copyWith(retrievedChunks: [_chunk, _chunk.copyWith(chunkIndex: 3)]),
+    );
+    await tester.tap(find.text('Nguồn tham chiếu'));
+    await tester.pumpAndSettle();
+    expect(find.text(_chunk.sourceFile), findsOneWidget);
+    expect(find.text(_chunk.content), findsNothing);
+  });
 
   for (final (status, fallback) in [
     (RagQueryStatus.noSource, _noSourceWarning),
